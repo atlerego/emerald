@@ -12,7 +12,8 @@ export interface ImageFrame {
 
 export interface MonthOption {
   key: string; // YYYY-MM
-  label: string; // e.g. "Mar '26"
+  year: string; // YYYY
+  label: string; // e.g. "Jan", "Feb", "Mar"
   dayCount: number;
   frameCount: number;
 }

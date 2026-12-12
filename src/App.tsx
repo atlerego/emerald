@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadAvailabilityHistory, resolveAvailabilityForDate } from './availability';
 import { AvailabilityBar } from './components/AvailabilityBar';
-import { CalendarCard } from './components/CalendarCard';
+import { DaySection } from './components/DaySection';
+import { HourSection } from './components/HourSection';
+import { MonthSection } from './components/MonthSection';
 import { Player } from './components/Player';
-import { TimelineNav } from './components/TimelineNav';
 import {
   findBestFrameIndex,
   findFrameIndexOnDate,
@@ -44,10 +45,12 @@ function App() {
         if (!cancelled) {
           const todayKey = toDateKey(new Date());
           const initialDate = todayKey in loaded.framesByDate ? todayKey : loaded.dates.at(-1);
-          const initialFrames = getVisibleFrames(loaded, 'all', 'daily');
+          const initialMonth = initialDate ? initialDate.slice(0, 7) : 'all';
+          const initialFrames = getVisibleFrames(loaded, initialMonth, 'daily');
           const initialIndex = initialDate ? findFrameIndexOnDate(initialFrames, initialDate) : 0;
 
           setData(loaded);
+          setSelectedMonth(initialMonth);
           setCurrentIndex(Math.max(initialIndex, 0));
           setIsLoading(false);
         }
@@ -252,26 +255,31 @@ function App() {
           onToggleFullscreen={toggleFullscreen}
         />
 
-        <TimelineNav
+        <MonthSection
           months={data.months}
           selectedMonth={selectedMonth}
+          currentMonthKey={currentFrame?.monthKey}
           viewMode={viewMode}
-          currentFrame={currentFrame}
-          dayFrames={dayFrames}
-          canStepPrevDay={canStepPrevDay}
-          canStepNextDay={canStepNextDay}
           onSelectMonth={handleSelectMonth}
           onChangeViewMode={handleChangeViewMode}
-          onSelectTimeSlot={handleSelectTimeSlot}
-          onStepDay={handleStepDay}
         />
 
-        <CalendarCard
+        <HourSection
+          currentFrame={currentFrame}
+          dayFrames={dayFrames}
+          onSelectTimeSlot={handleSelectTimeSlot}
+        />
+
+        <DaySection
           selectedDateKey={currentFrame?.date}
+          selectedDateLabel={currentFrame?.displayDate}
           monthOverride={isPlaying ? undefined : calendarMonth}
           availableDates={data.framesByDate}
+          canStepPrevDay={canStepPrevDay}
+          canStepNextDay={canStepNextDay}
           onMonthChange={setCalendarMonth}
           onSelectDate={handleSelectDate}
+          onStepDay={handleStepDay}
         />
       </div>
     </main>

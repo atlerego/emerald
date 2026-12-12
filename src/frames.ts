@@ -37,17 +37,14 @@ export function parseDateKey(dateKey: string): Date {
   return new Date(year, month - 1, day);
 }
 
-function formatMonthLabel(monthKey: string): string {
-  const [year, month] = monthKey.split('-');
-  const monthName = SHORT_MONTHS[Number(month) - 1] ?? month;
-  return `${monthName} '${year.slice(2)}`;
+function getShortMonthName(monthNumber: string): string {
+  return SHORT_MONTHS[Number(monthNumber) - 1] ?? monthNumber;
 }
 
 /** Format YYYY-MM-DD as "12 Dec 2026". */
 export function formatDisplayDate(dateKey: string): string {
   const [year, month, day] = dateKey.split('-');
-  const monthName = SHORT_MONTHS[Number(month) - 1] ?? month;
-  return `${Number(day)} ${monthName} ${year}`;
+  return `${Number(day)} ${getShortMonthName(month)} ${year}`;
 }
 
 async function fetchImageUrls(): Promise<string[]> {
@@ -124,12 +121,16 @@ export function buildTimelapseData(urls: string[]): TimelapseData {
   const dates = Object.keys(framesByDate).sort();
   const months: MonthOption[] = Array.from(monthMap.entries())
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, stats]) => ({
-      key,
-      label: formatMonthLabel(key),
-      dayCount: stats.days.size,
-      frameCount: stats.frameCount,
-    }));
+    .map(([key, stats]) => {
+      const [year, month] = key.split('-');
+      return {
+        key,
+        year,
+        label: getShortMonthName(month),
+        dayCount: stats.days.size,
+        frameCount: stats.frameCount,
+      };
+    });
 
   return { allFrames, framesByDate, dates, months };
 }
