@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { formatSpeed, SPEED_OPTIONS, type PlaybackSpeed } from '../hooks/usePlayback';
-import { isImageReady, loadImage } from '../imageCache';
 import type { ImageFrame, ViewMode } from '../types';
 import { Scrubber } from './Scrubber';
 
 const AUTO_HIDE_MS = 2500;
-const SCRUB_COALESCE_MS = 45;
 
 interface PlayerProps {
   playerRef: RefObject<HTMLDivElement | null>;
@@ -58,63 +56,30 @@ export function Player({
 }: PlayerProps) {
   const [showControls, setShowControls] = useState(true);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
-  const [renderedFrames, setRenderedFrames] = useState<{
-    current: ImageFrame | null;
-    previous: ImageFrame | null;
-  }>({ current: null, previous: null });
+  const [visibleFrame, setVisibleFrame] = useState<ImageFrame | null>(null);
 
   const hideTimerRef = useRef<number | null>(null);
   const playButtonRef = useRef<HTMLButtonElement | null>(null);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
-  const isMountedRef = useRef(true);
-  const requestIdRef = useRef(0);
-  const lastPaintedReqIdRef = useRef(0);
-  const inFlightCountRef = useRef(0);
+  const currentUrlRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
+    currentUrlRef.current = currentFrame?.url;
+  }, [currentFrame?.url]);
+
+  const promoteFrame = useCallback((frame: ImageFrame, img: HTMLImageElement) => {
+    const commit = () => {
+      if (currentUrlRef.current === frame.url) {
+        setVisibleFrame(frame);
+      }
     };
-  }, []);
-
-  // Decode the requested frame off-DOM before swapping so the previous frame stays painted
-  useEffect(() => {
-    if (!currentFrame) return;
-
-    const reqId = requestIdRef.current + 1;
-    requestIdRef.current = reqId;
-    const frame = currentFrame;
-
-    const commitFrame = () => {
-      if (!isMountedRef.current || reqId <= lastPaintedReqIdRef.current) return;
-      lastPaintedReqIdRef.current = reqId;
-      setRenderedFrames((prev) =>
-        prev.current?.url === frame.url ? prev : { previous: prev.current, current: frame }
-      );
-    };
-
-    const startLoad = () => {
-      inFlightCountRef.current += 1;
-      void loadImage(frame.url)
-        .then(commitFrame)
-        .catch(() => undefined)
-        .finally(() => {
-          inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
-        });
-    };
-
-    // Already decoded or idle: load/paint immediately. During rapid uncached scrubbing,
-    // coalesce briefly so intermediate frames don't clog the network queue.
-    if (isImageReady(frame.url) || inFlightCountRef.current === 0) {
-      startLoad();
-      return;
+    if (typeof img.decode === 'function') {
+      void img.decode().then(commit, commit);
+    } else {
+      commit();
     }
-
-    const timer = window.setTimeout(startLoad, SCRUB_COALESCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [currentFrame]);
+  }, []);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current !== null) {
@@ -212,16 +177,15 @@ export function Player({
   const playIcon = isAtEnd ? 'replay' : isPlaying ? 'pause' : 'play_arrow';
   const playLabel = isAtEnd ? 'Replay' : isPlaying ? 'Pause' : 'Play';
 
-  const isCurrentReady = currentFrame ? isImageReady(currentFrame.url) : false;
-  const activeFrame = currentFrame
-    ? isCurrentReady
-      ? currentFrame
-      : renderedFrames.current
-    : null;
-  const backdropFrame =
-    activeFrame && isCurrentReady && renderedFrames.current?.url !== activeFrame.url
-      ? renderedFrames.current
-      : renderedFrames.previous;
+  // Keyed double-buffer: keep the visible <img> untouched while the incoming <img> loads and
+  // decodes silently at opacity-0, then promote that exact DOM node to visible.
+  const layers: Array<{ frame: ImageFrame; isVisible: boolean }> = [];
+  if (visibleFrame) {
+    layers.push({ frame: visibleFrame, isVisible: true });
+  }
+  if (currentFrame && currentFrame.url !== visibleFrame?.url) {
+    layers.push({ frame: currentFrame, isVisible: false });
+  }
 
   return (
     <div
@@ -230,28 +194,24 @@ export function Player({
       style={{ aspectRatio: isFullscreen ? 'auto' : '16/9' }}
       onPointerMove={handleStagePointerMove}
     >
-      {/* Double-buffered frame display: keep previous decoded frame underneath during swaps */}
-      {activeFrame ? (
-        <>
-          {backdropFrame && backdropFrame.url !== activeFrame.url && (
-            <img
-              src={backdropFrame.url}
-              alt=""
-              aria-hidden="true"
-              decoding="sync"
-              className="pointer-events-none absolute inset-0 w-full h-full object-contain"
-            />
-          )}
-          <img
-            src={activeFrame.url}
-            alt={`Construction photo from ${activeFrame.displayDate} at ${activeFrame.time}`}
-            decoding="sync"
-            className="relative w-full h-full object-contain cursor-pointer"
-            onPointerDown={handleImagePointerDown}
-            onClick={handleImageClick}
-          />
-        </>
-      ) : (
+      {/* Frame display */}
+      {layers.map(({ frame, isVisible }) => (
+        <img
+          key={frame.url}
+          src={frame.url}
+          alt={isVisible ? `Construction photo from ${frame.displayDate} at ${frame.time}` : ''}
+          aria-hidden={isVisible ? undefined : true}
+          decoding="sync"
+          className={`absolute inset-0 w-full h-full object-contain ${
+            isVisible ? 'cursor-pointer' : 'pointer-events-none opacity-0'
+          }`}
+          onPointerDown={isVisible ? handleImagePointerDown : undefined}
+          onClick={isVisible ? handleImageClick : undefined}
+          onLoad={isVisible ? undefined : (event) => promoteFrame(frame, event.currentTarget)}
+        />
+      ))}
+
+      {!visibleFrame && (
         <div className="w-full h-full flex items-center justify-center px-6 text-center text-sm text-gray-400">
           {error
             ? error

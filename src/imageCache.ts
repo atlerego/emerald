@@ -31,10 +31,6 @@ function waitForImageLoad(img: HTMLImageElement, url: string): Promise<void> {
   });
 }
 
-export function isImageReady(url: string): boolean {
-  return decodedCache.has(url);
-}
-
 /**
  * Download and decode an image off-DOM so swapping it into a visible <img> paints
  * immediately without clearing the previous frame to black.
