@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { formatSpeed, SPEED_OPTIONS, type PlaybackSpeed } from '../hooks/usePlayback';
+import { isImageReady, loadImage } from '../imageCache';
 import type { ImageFrame, ViewMode } from '../types';
 import { Scrubber } from './Scrubber';
 
 const AUTO_HIDE_MS = 2500;
+const SCRUB_COALESCE_MS = 45;
 
 interface PlayerProps {
   playerRef: RefObject<HTMLDivElement | null>;
@@ -56,11 +58,63 @@ export function Player({
 }: PlayerProps) {
   const [showControls, setShowControls] = useState(true);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const [renderedFrames, setRenderedFrames] = useState<{
+    current: ImageFrame | null;
+    previous: ImageFrame | null;
+  }>({ current: null, previous: null });
 
   const hideTimerRef = useRef<number | null>(null);
   const playButtonRef = useRef<HTMLButtonElement | null>(null);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const lastPaintedReqIdRef = useRef(0);
+  const inFlightCountRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Decode the requested frame off-DOM before swapping so the previous frame stays painted
+  useEffect(() => {
+    if (!currentFrame) return;
+
+    const reqId = requestIdRef.current + 1;
+    requestIdRef.current = reqId;
+    const frame = currentFrame;
+
+    const commitFrame = () => {
+      if (!isMountedRef.current || reqId <= lastPaintedReqIdRef.current) return;
+      lastPaintedReqIdRef.current = reqId;
+      setRenderedFrames((prev) =>
+        prev.current?.url === frame.url ? prev : { previous: prev.current, current: frame }
+      );
+    };
+
+    const startLoad = () => {
+      inFlightCountRef.current += 1;
+      void loadImage(frame.url)
+        .then(commitFrame)
+        .catch(() => undefined)
+        .finally(() => {
+          inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
+        });
+    };
+
+    // Already decoded or idle: load/paint immediately. During rapid uncached scrubbing,
+    // coalesce briefly so intermediate frames don't clog the network queue.
+    if (isImageReady(frame.url) || inFlightCountRef.current === 0) {
+      startLoad();
+      return;
+    }
+
+    const timer = window.setTimeout(startLoad, SCRUB_COALESCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [currentFrame]);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current !== null) {
@@ -158,6 +212,17 @@ export function Player({
   const playIcon = isAtEnd ? 'replay' : isPlaying ? 'pause' : 'play_arrow';
   const playLabel = isAtEnd ? 'Replay' : isPlaying ? 'Pause' : 'Play';
 
+  const isCurrentReady = currentFrame ? isImageReady(currentFrame.url) : false;
+  const activeFrame = currentFrame
+    ? isCurrentReady
+      ? currentFrame
+      : renderedFrames.current
+    : null;
+  const backdropFrame =
+    activeFrame && isCurrentReady && renderedFrames.current?.url !== activeFrame.url
+      ? renderedFrames.current
+      : renderedFrames.previous;
+
   return (
     <div
       ref={playerRef}
@@ -165,19 +230,34 @@ export function Player({
       style={{ aspectRatio: isFullscreen ? 'auto' : '16/9' }}
       onPointerMove={handleStagePointerMove}
     >
-      {/* Frame display */}
-      {currentFrame ? (
-        <img
-          src={currentFrame.url}
-          alt={`Construction photo from ${currentFrame.displayDate} at ${currentFrame.time}`}
-          decoding="async"
-          className="w-full h-full object-contain cursor-pointer"
-          onPointerDown={handleImagePointerDown}
-          onClick={handleImageClick}
-        />
+      {/* Double-buffered frame display: keep previous decoded frame underneath during swaps */}
+      {activeFrame ? (
+        <>
+          {backdropFrame && backdropFrame.url !== activeFrame.url && (
+            <img
+              src={backdropFrame.url}
+              alt=""
+              aria-hidden="true"
+              decoding="sync"
+              className="pointer-events-none absolute inset-0 w-full h-full object-contain"
+            />
+          )}
+          <img
+            src={activeFrame.url}
+            alt={`Construction photo from ${activeFrame.displayDate} at ${activeFrame.time}`}
+            decoding="sync"
+            className="relative w-full h-full object-contain cursor-pointer"
+            onPointerDown={handleImagePointerDown}
+            onClick={handleImageClick}
+          />
+        </>
       ) : (
         <div className="w-full h-full flex items-center justify-center px-6 text-center text-sm text-gray-400">
-          {error ? error : isLoading ? 'Loading timelapse…' : 'No photos available.'}
+          {error
+            ? error
+            : isLoading || currentFrame
+              ? 'Loading timelapse…'
+              : 'No photos available.'}
         </div>
       )}
 
