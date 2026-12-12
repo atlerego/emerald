@@ -84,6 +84,7 @@ export function AvailabilityBar({ availability, viewedDateLabel }: AvailabilityB
           <span className="text-gray-600">·</span>
           <span className="text-gray-400 tabular-nums">{total} units</span>
           <span
+            translate="no"
             className="material-symbols-outlined leading-none text-gray-500"
             style={{ fontSize: '0.9rem' }}
           >

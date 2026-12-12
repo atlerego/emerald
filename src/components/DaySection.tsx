@@ -51,7 +51,9 @@ export function DaySection({
             disabled={!canStepPrevDay}
             className="inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-xs whitespace-nowrap text-gray-300 bg-gray-800 hover:bg-gray-700 hover:text-white disabled:opacity-35 transition-colors"
           >
-            <span className="material-symbols-outlined text-base leading-none">chevron_left</span>
+            <span translate="no" className="material-symbols-outlined text-base leading-none">
+              chevron_left
+            </span>
             <span>Prev day</span>
           </button>
           <button
@@ -61,7 +63,9 @@ export function DaySection({
             className="inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-xs whitespace-nowrap text-gray-300 bg-gray-800 hover:bg-gray-700 hover:text-white disabled:opacity-35 transition-colors"
           >
             <span>Next day</span>
-            <span className="material-symbols-outlined text-base leading-none">chevron_right</span>
+            <span translate="no" className="material-symbols-outlined text-base leading-none">
+              chevron_right
+            </span>
           </button>
         </div>
       </div>

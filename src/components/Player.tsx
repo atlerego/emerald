@@ -275,7 +275,7 @@ export function Player({
               title={playLabel}
               aria-label={playLabel}
             >
-              <span className="material-symbols-outlined text-3xl leading-none block">
+              <span translate="no" className="material-symbols-outlined text-3xl leading-none block">
                 {playIcon}
               </span>
             </button>
@@ -288,7 +288,7 @@ export function Player({
               title="Previous day (Shift+←)"
               aria-label="Previous day"
             >
-              <span className="material-symbols-outlined text-2xl leading-none block">
+              <span translate="no" className="material-symbols-outlined text-2xl leading-none block">
                 skip_previous
               </span>
             </button>
@@ -301,7 +301,7 @@ export function Player({
               title="Next day (Shift+→)"
               aria-label="Next day"
             >
-              <span className="material-symbols-outlined text-2xl leading-none block">
+              <span translate="no" className="material-symbols-outlined text-2xl leading-none block">
                 skip_next
               </span>
             </button>
@@ -314,7 +314,9 @@ export function Player({
               title="Jump to latest day"
               aria-label="Jump to latest day"
             >
-              <span className="material-symbols-outlined text-2xl leading-none block">today</span>
+              <span translate="no" className="material-symbols-outlined text-2xl leading-none block">
+                today
+              </span>
             </button>
           </div>
 
@@ -329,7 +331,9 @@ export function Player({
                 aria-label="Playback speed"
                 aria-expanded={showSpeedMenu}
               >
-                <span className="material-symbols-outlined text-xl leading-none">speed</span>
+                <span translate="no" className="material-symbols-outlined text-xl leading-none">
+                  speed
+                </span>
                 <span>{formatSpeed(speed)}x</span>
               </button>
 
@@ -363,7 +367,7 @@ export function Player({
               title={isFullscreen ? 'Exit fullscreen (F)' : 'Fullscreen (F)'}
               aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
             >
-              <span className="material-symbols-outlined text-2xl leading-none block">
+              <span translate="no" className="material-symbols-outlined text-2xl leading-none block">
                 {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
               </span>
             </button>
