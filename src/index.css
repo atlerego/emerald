@@ -1,41 +1,91 @@
 @import 'tailwindcss';
 
+@layer base {
+  html,
+  body {
+    background-color: #030712;
+  }
+}
+
 [data-theme='dark'] .rdp-root {
-  --rdp-accent-color: #7db97d;
-  --rdp-today-color: #7db97d;
+  --rdp-accent-color: #34d399;
+  --rdp-today-color: #34d399;
 }
 
-/* Only apply when the browser is actually in fullscreen mode */
-:fullscreen.manual-rotate {
-  width: 100vh !important;
-  height: 100vw !important;
-  transform: translate(-50%, -50%) rotate(90deg);
-  transform-origin: center;
+/* Default controls padding outside fullscreen */
+.fs-controls {
+  padding: 0 1rem 0.75rem;
+}
+
+/* Native fullscreen (Android / Desktop / iPadOS) */
+:fullscreen .fs-controls,
+:-webkit-full-screen .fs-controls {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Portrait fallback rotation only if native orientation.lock failed on a portrait mobile screen */
+@media (orientation: portrait) {
+  :fullscreen.manual-rotate,
+  :-webkit-full-screen.manual-rotate {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    height: 100dvw;
+    max-width: none;
+    transform: translate(-50%, -50%) rotate(90deg);
+    transform-origin: center;
+  }
+
+  :fullscreen.manual-rotate .fs-controls,
+  :-webkit-full-screen.manual-rotate .fs-controls {
+    padding-left: max(1rem, env(safe-area-inset-top, 0px));
+    padding-right: max(1rem, env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+}
+
+/* iPhone Safari fullscreen fallback (no Fullscreen API for non-<video> elements) */
+.ios-fullscreen {
   position: fixed;
-  top: 50%;
-  left: 50%;
-  max-width: none !important; /* Override your max-w-6xl */
+  inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  border-radius: 0;
+  z-index: 9999;
+  overscroll-behavior: none;
 }
 
-/* Fallback for iOS/WebKit prefixes */
-:-webkit-full-screen.manual-rotate {
-  width: 100vh !important;
-  height: 100vw !important;
-  transform: translate(-50%, -50%) rotate(90deg);
-  top: 50%;
-  left: 50%;
+.ios-fullscreen .fs-controls {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
-/* Fake fullscreen for iOS — no Fullscreen API available */
-.fake-fullscreen {
-  position: fixed !important;
-  top: 50% !important;
-  left: 50% !important;
-  width: 100vh !important;
-  height: 100vw !important;
-  transform: translate(-50%, -50%) rotate(90deg) !important;
-  transform-origin: center !important;
-  max-width: none !important;
-  border-radius: 0 !important;
-  z-index: 9999 !important;
+@media (orientation: portrait) {
+  .ios-fullscreen {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    height: 100dvw;
+    transform: translate(-50%, -50%) rotate(90deg);
+    transform-origin: center;
+  }
+
+  /* When rotated 90deg clockwise: physical top -> local left, physical bottom -> local right */
+  .ios-fullscreen .fs-controls {
+    padding-left: max(1rem, env(safe-area-inset-top, 0px));
+    padding-right: max(1rem, env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(0.75rem, env(safe-area-inset-left, 0px));
+  }
 }
