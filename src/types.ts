@@ -38,6 +38,4 @@ export interface ResolvedAvailability {
   counts: AvailabilityCounts;
   snapshotDate: string; // YYYY-MM-DD
   displayDate: string; // e.g. "12 Dec 2026"
-  isExactDate: boolean;
-  isFallbackLatest: boolean;
 }

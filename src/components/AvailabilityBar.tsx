@@ -48,24 +48,29 @@ const STATS: readonly StatConfig[] = [
 
 interface AvailabilityBarProps {
   availability: ResolvedAvailability | null;
+  hasHistory: boolean;
   viewedDateLabel?: string;
 }
 
-export function AvailabilityBar({ availability, viewedDateLabel }: AvailabilityBarProps) {
-  if (!availability) return null;
+export function AvailabilityBar({
+  availability,
+  hasHistory,
+  viewedDateLabel,
+}: AvailabilityBarProps) {
+  if (!hasHistory) return null;
 
-  const { counts, displayDate, isExactDate, isFallbackLatest } = availability;
-  const total = counts.available + counts.reserved + counts.optional + counts.sold;
+  const counts = availability?.counts ?? null;
+  const total = counts ? counts.available + counts.reserved + counts.optional + counts.sold : 0;
 
-  const dateNote = isFallbackLatest
-    ? `Showing latest (${displayDate})`
-    : isExactDate
-      ? displayDate
-      : `As of ${displayDate}`;
+  const dateNote = availability
+    ? availability.displayDate
+    : viewedDateLabel
+      ? `${viewedDateLabel} · No data`
+      : 'No data';
 
   const dateTooltip =
-    isFallbackLatest && viewedDateLabel
-      ? `No availability snapshot recorded on ${viewedDateLabel}; showing latest data from ${displayDate}.`
+    !availability && viewedDateLabel
+      ? `No availability data recorded for ${viewedDateLabel}.`
       : undefined;
 
   return (
@@ -81,8 +86,12 @@ export function AvailabilityBar({ availability, viewedDateLabel }: AvailabilityB
           className="inline-flex items-center gap-1.5 font-medium text-gray-300 hover:text-white transition-colors"
         >
           <span>The Emerald</span>
-          <span className="text-gray-600">·</span>
-          <span className="text-gray-400 tabular-nums">{total} units</span>
+          {total > 0 && (
+            <>
+              <span className="text-gray-600">·</span>
+              <span className="text-gray-400 tabular-nums">{total} units</span>
+            </>
+          )}
           <span
             translate="no"
             className="material-symbols-outlined leading-none text-gray-500"
@@ -92,18 +101,15 @@ export function AvailabilityBar({ availability, viewedDateLabel }: AvailabilityB
           </span>
         </a>
 
-        <span
-          title={dateTooltip}
-          className={`tabular-nums ${isFallbackLatest ? 'text-gray-400' : 'text-gray-500'}`}
-        >
+        <span title={dateTooltip} className="tabular-nums text-gray-500">
           {dateNote}
         </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {STATS.map((stat) => {
-          const value = counts[stat.key];
-          const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+          const value = counts ? counts[stat.key] : null;
+          const pct = value !== null && total > 0 ? Math.round((value / total) * 100) : null;
 
           return (
             <div
@@ -115,25 +121,33 @@ export function AvailabilityBar({ availability, viewedDateLabel }: AvailabilityB
                   <span className={`h-2 w-2 rounded-full shrink-0 ${stat.dotClass}`} />
                   <span className="text-xs font-medium text-gray-300">{stat.label}</span>
                 </div>
-                <span className="text-[11px] font-medium tabular-nums text-gray-500">{pct}%</span>
+                {pct !== null && (
+                  <span className="text-[11px] leading-4 font-medium tabular-nums text-gray-500">
+                    {pct}%
+                  </span>
+                )}
               </div>
 
               <div
-                className={`text-3xl sm:text-4xl font-bold tracking-tight tabular-nums leading-none ${stat.numberClass}`}
+                aria-label={value === null ? `No ${stat.label.toLowerCase()} data` : undefined}
+                className={`text-3xl sm:text-4xl font-bold tracking-tight tabular-nums leading-none ${
+                  value === null ? 'text-gray-500' : stat.numberClass
+                }`}
               >
-                {value}
+                {value === null ? '-' : value}
               </div>
             </div>
           );
         })}
       </div>
 
-      {total > 0 && (
-        <div
-          aria-hidden="true"
-          className="h-1.5 w-full rounded-full overflow-hidden flex bg-gray-800"
-        >
-          {STATS.map((stat) => {
+      <div
+        aria-hidden="true"
+        className="h-1.5 w-full rounded-full overflow-hidden flex bg-gray-800"
+      >
+        {counts &&
+          total > 0 &&
+          STATS.map((stat) => {
             const value = counts[stat.key];
             if (value <= 0) return null;
             return (
@@ -144,8 +158,7 @@ export function AvailabilityBar({ availability, viewedDateLabel }: AvailabilityB
               />
             );
           })}
-        </div>
-      )}
+      </div>
     </section>
   );
 }

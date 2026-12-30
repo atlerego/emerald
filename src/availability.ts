@@ -56,8 +56,8 @@ export function loadAvailabilityHistory(): Promise<AvailabilityHistory> {
 
 /**
  * Resolve availability for the currently viewed timelapse date.
- * Uses the exact day if recorded, otherwise the nearest earlier snapshot.
- * For dates before tracking started, falls back to the latest snapshot.
+ * Returns the exact day's snapshot if recorded, or null when no data exists for that date.
+ * While no date is selected yet (initial load), returns the latest recorded snapshot.
  */
 export function resolveAvailabilityForDate(
   history: AvailabilityHistory,
@@ -66,15 +66,12 @@ export function resolveAvailabilityForDate(
   const recordedDates = Object.keys(history).sort();
   if (recordedDates.length === 0) return null;
 
-  const latestDate = recordedDates[recordedDates.length - 1];
-
   if (!targetDate) {
+    const latestDate = recordedDates[recordedDates.length - 1];
     return {
       counts: history[latestDate],
       snapshotDate: latestDate,
       displayDate: formatDisplayDate(latestDate),
-      isExactDate: true,
-      isFallbackLatest: false,
     };
   }
 
@@ -83,31 +80,8 @@ export function resolveAvailabilityForDate(
       counts: history[targetDate],
       snapshotDate: targetDate,
       displayDate: formatDisplayDate(targetDate),
-      isExactDate: true,
-      isFallbackLatest: false,
     };
   }
 
-  // Find the most recent snapshot on or before targetDate
-  for (let i = recordedDates.length - 1; i >= 0; i -= 1) {
-    const candidate = recordedDates[i];
-    if (candidate <= targetDate) {
-      return {
-        counts: history[candidate],
-        snapshotDate: candidate,
-        displayDate: formatDisplayDate(candidate),
-        isExactDate: false,
-        isFallbackLatest: false,
-      };
-    }
-  }
-
-  // targetDate is earlier than the first recorded snapshot
-  return {
-    counts: history[latestDate],
-    snapshotDate: latestDate,
-    displayDate: formatDisplayDate(latestDate),
-    isExactDate: false,
-    isFallbackLatest: true,
-  };
+  return null;
 }

@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadAvailabilityHistory, resolveAvailabilityForDate } from './availability';
 import { AvailabilityBar } from './components/AvailabilityBar';
-import { DaySection } from './components/DaySection';
-import { HourSection } from './components/HourSection';
-import { MonthSection } from './components/MonthSection';
 import { Player } from './components/Player';
+import { TimelineNav, type NavPanel } from './components/TimelineNav';
 import {
   findBestFrameIndex,
   findFrameIndexOnDate,
@@ -33,6 +31,7 @@ function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('daily');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [calendarMonth, setCalendarMonth] = useState<Date | undefined>(undefined);
+  const [activeNavPanel, setActiveNavPanel] = useState<NavPanel>(null);
 
   const playerRef = useRef<HTMLDivElement | null>(null);
 
@@ -80,11 +79,13 @@ function App() {
 
   const currentFrame = visibleFrames[currentIndex];
   const dayFrames = currentFrame ? (data.framesByDate[currentFrame.date] ?? []) : [];
+  const hasAvailabilityHistory = Object.keys(availabilityHistory).length > 0;
   const resolvedAvailability = useMemo(
     () => resolveAvailabilityForDate(availabilityHistory, currentFrame?.date),
     [availabilityHistory, currentFrame?.date]
   );
 
+  const latestDateKey = data.dates.at(-1);
   const currentDatePos = currentFrame ? data.dates.indexOf(currentFrame.date) : -1;
   const canStepPrevDay = currentDatePos > 0;
   const canStepNextDay = currentDatePos !== -1 && currentDatePos < data.dates.length - 1;
@@ -97,6 +98,13 @@ function App() {
 
   const { isFullscreen, isFakeFullscreen, isManualRotate, isRotated, toggleFullscreen } =
     useFullscreen(playerRef);
+
+  const handleTogglePlay = useCallback(() => {
+    if (!isPlaying) {
+      setActiveNavPanel(null);
+    }
+    togglePlay();
+  }, [isPlaying, togglePlay]);
 
   const handleSeek = useCallback(
     (index: number) => {
@@ -178,11 +186,10 @@ function App() {
   );
 
   const handleGoToLatest = useCallback(() => {
-    const latestDate = data.dates.at(-1);
-    if (latestDate) {
-      handleSelectDate(latestDate);
+    if (latestDateKey) {
+      handleSelectDate(latestDateKey);
     }
-  }, [data.dates, handleSelectDate]);
+  }, [latestDateKey, handleSelectDate]);
 
   // Keyboard shortcuts: Left/Right = frame, Shift+Left/Right = day, Space = play/pause, F = fullscreen
   useEffect(() => {
@@ -206,7 +213,7 @@ function App() {
         }
       } else if (event.key === ' ') {
         event.preventDefault();
-        togglePlay();
+        handleTogglePlay();
       } else if (
         (event.key === 'f' || event.key === 'F') &&
         !event.ctrlKey &&
@@ -220,13 +227,21 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, visibleFrames.length, handleSeek, handleStepDay, togglePlay, toggleFullscreen]);
+  }, [
+    currentIndex,
+    visibleFrames.length,
+    handleSeek,
+    handleStepDay,
+    handleTogglePlay,
+    toggleFullscreen,
+  ]);
 
   return (
     <main className="min-h-dvh bg-gray-950 flex flex-col items-center justify-start pt-[max(1.5rem,env(safe-area-inset-top))] pb-10 px-4">
       <div className="w-full max-w-6xl">
         <AvailabilityBar
           availability={resolvedAvailability}
+          hasHistory={hasAvailabilityHistory}
           viewedDateLabel={currentFrame?.displayDate}
         />
 
@@ -248,38 +263,31 @@ function App() {
           canStepPrevDay={canStepPrevDay}
           canStepNextDay={canStepNextDay}
           onSeek={handleSeek}
-          onTogglePlay={togglePlay}
+          onTogglePlay={handleTogglePlay}
           onStepDay={handleStepDay}
           onGoToLatest={handleGoToLatest}
           onSpeedChange={setSpeed}
           onToggleFullscreen={toggleFullscreen}
         />
 
-        <MonthSection
+        <TimelineNav
           months={data.months}
           selectedMonth={selectedMonth}
-          currentMonthKey={currentFrame?.monthKey}
           viewMode={viewMode}
-          onSelectMonth={handleSelectMonth}
-          onChangeViewMode={handleChangeViewMode}
-        />
-
-        <HourSection
           currentFrame={currentFrame}
           dayFrames={dayFrames}
-          onSelectTimeSlot={handleSelectTimeSlot}
-        />
-
-        <DaySection
-          selectedDateKey={currentFrame?.date}
-          selectedDateLabel={currentFrame?.displayDate}
-          monthOverride={isPlaying ? undefined : calendarMonth}
+          frameCount={visibleFrames.length}
           availableDates={data.framesByDate}
-          canStepPrevDay={canStepPrevDay}
-          canStepNextDay={canStepNextDay}
+          latestDateKey={latestDateKey}
+          monthOverride={isPlaying ? undefined : calendarMonth}
+          activePanel={activeNavPanel}
+          onActivePanelChange={setActiveNavPanel}
           onMonthChange={setCalendarMonth}
+          onSelectMonth={handleSelectMonth}
+          onChangeViewMode={handleChangeViewMode}
           onSelectDate={handleSelectDate}
-          onStepDay={handleStepDay}
+          onSelectTimeSlot={handleSelectTimeSlot}
+          onGoToLatest={handleGoToLatest}
         />
       </div>
     </main>
