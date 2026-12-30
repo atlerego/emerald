@@ -35,7 +35,7 @@ function App() {
 
   const playerRef = useRef<HTMLDivElement | null>(null);
 
-  // Load images and availability history once on mount
+  // Load images and availability history once on mount.
   useEffect(() => {
     let cancelled = false;
 
